@@ -2,7 +2,6 @@ package com.blussful.ss.commands;
 
 import com.blussful.ss.managers.CheckManager;
 import com.blussful.ss.managers.ConfigManager;
-import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
@@ -24,7 +23,7 @@ public class SSStopCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.RED + "[SSPlugin] Только игроки могут использовать эту команду");
+            sender.sendMessage(config.getOnlyPlayersMessage());
             return true;
         }
         Player checker = (Player) sender;
@@ -35,7 +34,7 @@ public class SSStopCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 0) {
-            checker.sendMessage(ChatColor.RED + "Использование: /ssstop <игрок>");
+            checker.sendMessage(config.getSsstopUsageMessage());
             return true;
         }
 
@@ -46,15 +45,14 @@ public class SSStopCommand implements CommandExecutor, TabCompleter {
         }
 
         if (!checkManager.isPlayerChecked(target.getUniqueId())) {
-            checker.sendMessage(ChatColor.RED + "Этот игрок не на проверке.");
+            checker.sendMessage(config.getPlayerNotCheckedMessage());
             return true;
         }
 
-        // Останавливаем таймер проверки, но не снимаем проверку
         checkManager.pauseCheckTimer(target);
 
-        checker.sendMessage(ChatColor.YELLOW + "Таймер проверки для " + target.getName() + " приостановлен.");
-        target.sendMessage(ChatColor.YELLOW + "Ваш таймер проверки был приостановлен игроком " + checker.getName() + ".");
+        checker.sendMessage(config.getTimerPausedChecker().replace("%target%", target.getName()));
+        target.sendMessage(config.getTimerPausedTarget().replace("%checker%", checker.getName()));
 
         return true;
     }

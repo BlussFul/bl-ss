@@ -18,7 +18,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
-import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -52,7 +51,7 @@ public class PlayerCheckListener implements Listener {
         Player player = event.getPlayer();
         if (checkManager.isPlayerChecked(player.getUniqueId())) {
             event.setCancelled(true);
-            player.sendMessage(ChatColor.RED + "Вы не можете взаимодействовать с блоками во время проверки.");
+            player.sendMessage(config.getCannotInteractMessage());
         }
     }
 
@@ -70,7 +69,8 @@ public class PlayerCheckListener implements Listener {
             Pattern pattern = Pattern.compile("\\b(\\d[\\d ]{7,20}\\d)\\b");
             Matcher matcher = pattern.matcher(originalMessage);
 
-            ComponentBuilder builder = new ComponentBuilder("[ss - " + sender.getName() + "] : ").color(ChatColor.GRAY);
+            String chatPrefix = config.getChatFormat().replace("%player%", sender.getName());
+            ComponentBuilder builder = new ComponentBuilder(chatPrefix);
 
             int lastIndex = 0;
             while (matcher.find()) {
@@ -85,9 +85,8 @@ public class PlayerCheckListener implements Listener {
                     TextComponent numberComponent = new TextComponent(matched);
                     numberComponent.setColor(ChatColor.GREEN);
                     numberComponent.setClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, digitsOnly));
-                    // Используем новый HoverEvent с Text:
                     numberComponent.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                            new Text("Нажмите, чтобы скопировать")));
+                            new Text(config.getChatCopyHover())));
 
                     builder.append(numberComponent);
                 } else {
@@ -112,7 +111,7 @@ public class PlayerCheckListener implements Listener {
             }
 
             for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                if (onlinePlayer.isOp()
+                if (onlinePlayer.hasPermission("bl.ssmsg")
                         && !onlinePlayer.getUniqueId().equals(sender.getUniqueId())
                         && (checker == null || !onlinePlayer.getUniqueId().equals(checker.getUniqueId()))
                         && !checkManager.isMessageToggledOff(onlinePlayer.getUniqueId())) {
@@ -130,7 +129,7 @@ public class PlayerCheckListener implements Listener {
             boolean allowed = config.getAllowedCommands().stream().anyMatch(c -> c.toLowerCase().equals(cmd));
             if (!allowed) {
                 event.setCancelled(true);
-                player.sendMessage(ChatColor.RED + "Вы не можете использовать эту команду во время проверки");
+                player.sendMessage(config.getCannotCommandMessage());
             }
         }
     }
@@ -161,13 +160,15 @@ public class PlayerCheckListener implements Listener {
         UUID playerId = player.getUniqueId();
 
         if (checkManager.isPlayerBannedManually(playerId)) {
-            // Игрок был забанен вручную — снимаем отметку, не баним и не логируем
+            checkManager.restoreOriginalSuffix(player);
             checkManager.unmarkPlayerAsBanned(playerId);
             return;
         }
 
         if (checkManager.isPlayerChecked(playerId)) {
             UUID checkerId = checkManager.getCheckingMap().remove(playerId);
+
+            checkManager.restoreOriginalSuffix(player);
 
             BukkitRunnable task = checkManager.getTitleTasks().remove(playerId);
             if (task != null) task.cancel();
@@ -209,7 +210,6 @@ public class PlayerCheckListener implements Listener {
         UUID playerId = player.getUniqueId();
 
         if (checkManager.isPlayerChecked(playerId)) {
-            // Помечаем игрока как забаненного вручную (например, античит кикнул)
             checkManager.markPlayerAsBannedManually(playerId);
         }
     }
@@ -250,7 +250,7 @@ public class PlayerCheckListener implements Listener {
         Player player = event.getPlayer();
         if (checkManager.isPlayerChecked(player.getUniqueId())) {
             event.setCancelled(true);
-            player.sendMessage(ChatColor.RED + "Вы не можете ломать блоки во время проверки.");
+            player.sendMessage(config.getCannotBreakMessage());
         }
     }
 
@@ -259,7 +259,7 @@ public class PlayerCheckListener implements Listener {
         Player player = event.getPlayer();
         if (checkManager.isPlayerChecked(player.getUniqueId())) {
             event.setCancelled(true);
-            player.sendMessage(ChatColor.RED + "Вы не можете ставить блоки во время проверки.");
+            player.sendMessage(config.getCannotPlaceMessage());
         }
     }
 
@@ -270,7 +270,7 @@ public class PlayerCheckListener implements Listener {
         Player player = (Player) event.getEntered();
         if (checkManager.isPlayerChecked(player.getUniqueId())) {
             event.setCancelled(true);
-            player.sendMessage(ChatColor.RED + "Вы не можете садиться на транспорт во время проверки.");
+            player.sendMessage(config.getCannotVehicleMessage());
         }
     }
 }

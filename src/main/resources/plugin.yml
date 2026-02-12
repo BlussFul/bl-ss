@@ -12,6 +12,10 @@ commands:
     description: Остановить таймер проверки игрока
     usage: /ssstop <player>
     permission: bl.ssstop
+  ssresume:
+    description: Возобновить таймер проверки игрока
+    usage: /ssresume <player>
+    permission: bl.ssresume
   sspos:
     description: Установить позицию проверки
     usage: /sspos
@@ -34,6 +38,9 @@ permissions:
     default: false
   bl.ssstop:
     description: Разрешение использовать команду /ssstop
+    default: op
+  bl.ssresume:
+    description: Разрешение использовать команду /ssresume
     default: op
   bl.ssmsg:
     description: Разрешение включать/выключать получение сообщений от проверяемых

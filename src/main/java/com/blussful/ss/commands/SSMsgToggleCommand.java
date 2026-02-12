@@ -2,7 +2,6 @@ package com.blussful.ss.commands;
 
 import com.blussful.ss.managers.CheckManager;
 import com.blussful.ss.managers.ConfigManager;
-import net.md_5.bungee.api.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -21,12 +20,12 @@ public class SSMsgToggleCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.RED + "[bl-ss] Только игроки могут использовать эту команду");
+            sender.sendMessage(config.getOnlyPlayersMessage());
             return true;
         }
         Player player = (Player) sender;
 
-        if (!player.hasPermission("bl.ss")) {
+        if (!player.hasPermission("bl.ssmsg")) {
             player.sendMessage(config.getNoPermissionMessage());
             return true;
         }
@@ -34,9 +33,9 @@ public class SSMsgToggleCommand implements CommandExecutor {
         checkManager.toggleMessageForPlayer(player.getUniqueId());
 
         if (checkManager.isMessageToggledOff(player.getUniqueId())) {
-            player.sendMessage(ChatColor.RED + "Сообщения о проверках отключены.");
+            player.sendMessage(config.getMessagesDisabledMessage());
         } else {
-            player.sendMessage(ChatColor.GREEN + "Сообщения о проверках включены.");
+            player.sendMessage(config.getMessagesEnabledMessage());
         }
 
         return true;

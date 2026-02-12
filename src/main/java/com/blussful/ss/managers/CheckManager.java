@@ -1,19 +1,26 @@
 package com.blussful.ss.managers;
 
 import com.blussful.ss.blSS;
-import net.md_5.bungee.api.ChatMessageType;
+import me.clip.placeholderapi.PlaceholderAPI;
 import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.ChatColor;
-import org.bukkit.*;
+import net.md_5.bungee.api.ChatMessageType;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Container;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
 
 public class CheckManager {
+
     private final blSS plugin;
     private final ConfigManager config;
 
@@ -22,19 +29,20 @@ public class CheckManager {
     private final Map<UUID, BukkitRunnable> timerTasks = new HashMap<>();
     private final Map<UUID, Map<UUID, Integer>> checkerTimers = new HashMap<>();
     private final Map<UUID, BukkitRunnable> checkerActionBarTasks = new HashMap<>();
-    private final Map<UUID, Map<Location, Material>> originalBlocks = new HashMap<>();
+    private final Map<UUID, List<BlockState>> originalBlockStates = new HashMap<>();
     private final Set<UUID> opMessageToggleOff = new HashSet<>();
-
     private final Set<UUID> pullingDownPlayers = new HashSet<>();
-
-    // Множество игроков, забаненных вручную (админом, античитом и т.п.)
     private final Set<UUID> manuallyBannedPlayers = new HashSet<>();
+
+    // Хранение оригинальных суффиксов игроков
+    private final Map<UUID, String> originalSuffixes = new HashMap<>();
 
     public CheckManager(blSS plugin, ConfigManager config) {
         this.plugin = plugin;
         this.config = config;
     }
 
+    /** ------------------- ПРОВЕРКА ------------------- **/
     public boolean isPlayerChecked(UUID playerId) {
         return checkingMap.containsKey(playerId);
     }
@@ -43,82 +51,35 @@ public class CheckManager {
         return checkingMap.get(targetId);
     }
 
-    public void toggleMessageForPlayer(UUID playerId) {
-        if (opMessageToggleOff.contains(playerId)) {
-            opMessageToggleOff.remove(playerId);
-        } else {
-            opMessageToggleOff.add(playerId);
-        }
-    }
-
-    public boolean isMessageToggledOff(UUID playerId) {
-        return opMessageToggleOff.contains(playerId);
-    }
-
-    /**
-     * Проверяем, забанен ли игрок вручную или через стандартный бан-лист сервера.
-     * Это предотвращает повторный бан, если игрок уже забанен.
-     */
-    public boolean isPlayerBannedManually(UUID playerId) {
-        if (manuallyBannedPlayers.contains(playerId)) {
-            return true;
-        }
-
-        Player player = Bukkit.getPlayer(playerId);
-        if (player != null) {
-            // Проверяем бан-лист по имени игрока
-            return Bukkit.getBanList(BanList.Type.NAME).isBanned(player.getName());
-        }
-
-        // Игрок офлайн — можно расширить логику получения имени, если нужно
-        return false;
-    }
-
-    public void markPlayerAsBannedManually(UUID playerId) {
-        manuallyBannedPlayers.add(playerId);
-    }
-
-    public void unmarkPlayerAsBanned(UUID playerId) {
-        manuallyBannedPlayers.remove(playerId);
-    }
-
     public void startCheck(Player checker, Player target, boolean teleportToCheckLocation) {
         UUID targetId = target.getUniqueId();
-
         checkingMap.put(targetId, checker.getUniqueId());
 
+        // Сохраняем оригинальный суффикс и ставим временный
+        setTemporarySuffix(target, config.getSuffixDuringCheck());
+
+        // Блокировка игрока
         target.setWalkSpeed(0f);
-        target.addPotionEffect(new org.bukkit.potion.PotionEffect(PotionEffectType.BLINDNESS, Integer.MAX_VALUE, 1, false, false));
+        target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, Integer.MAX_VALUE, 1, false, false));
 
-        Location loc;
-
-        if (teleportToCheckLocation) {
-            if (config.getCheckLocation() != null) {
-                loc = roundLocationY(config.getCheckLocation());
-            } else {
-                loc = getSafeLocationBelow(target);
-            }
-        } else {
-            loc = getSafeLocationBelow(target);
-        }
+        // Локация для проверки
+        Location loc = teleportToCheckLocation && config.getCheckLocation() != null
+                ? roundLocationY(config.getCheckLocation())
+                : getSafeLocationBelow(target);
 
         target.teleport(loc);
 
         if (!teleportToCheckLocation) {
-            if (config.isPlatformEnabled()) {
-                buildPlatform(target, loc);
-            } else {
-                pullPlayerDown(target, -70);
-            }
-        }
-
-        if (teleportToCheckLocation && config.getCheckLocation() != null) {
+            if (config.isPlatformEnabled()) buildPlatform(target, loc);
+            else pullPlayerDown(target, -70);
+        } else if (config.getCheckLocation() != null) {
             Location checkerLoc = config.getCheckLocation().clone().add(1, 0, 0);
             checker.teleport(checkerLoc);
         }
 
         target.sendTitle(config.getTitleMain(), config.getTitleSub(), 10, 70, 20);
 
+        // Задача для повторного показа титула
         BukkitRunnable titleTask = new BukkitRunnable() {
             @Override
             public void run() {
@@ -137,14 +98,15 @@ public class CheckManager {
         map.put(targetId, config.getCheckDurationSeconds());
 
         startCheckerActionBarTask(checker);
-
         createAndStartTimerTask(target, checker);
     }
 
     public void stopCheck(Player checker, Player target) {
         UUID targetId = target.getUniqueId();
-
         checkingMap.remove(targetId);
+
+        // Восстанавливаем оригинальный суффикс
+        restoreOriginalSuffix(target);
 
         target.setWalkSpeed(0.2f);
         target.removePotionEffect(PotionEffectType.BLINDNESS);
@@ -156,10 +118,8 @@ public class CheckManager {
         if (timerTask != null) timerTask.cancel();
 
         target.sendTitle("", "", 0, 0, 0);
-        target.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(""));
 
         restorePlatform(target);
-
         pullingDownPlayers.remove(targetId);
 
         UUID checkerId = checker.getUniqueId();
@@ -176,32 +136,81 @@ public class CheckManager {
 
     public void pauseCheckTimer(Player target) {
         UUID targetId = target.getUniqueId();
-
         BukkitRunnable timerTask = timerTasks.remove(targetId);
         if (timerTask != null) {
             timerTask.cancel();
         }
     }
 
+    public void resumeCheckTimer(Player target, Player checker) {
+        UUID targetId = target.getUniqueId();
+        
+        // If timer already running, don't start another
+        if (timerTasks.containsKey(targetId)) {
+            return;
+        }
+        
+        // Get current time left from checkerTimers
+        Map<UUID, Integer> map = checkerTimers.get(checker.getUniqueId());
+        if (map == null || !map.containsKey(targetId)) {
+            // No timer data, start fresh
+            createAndStartTimerTask(target, checker);
+            return;
+        }
+        
+        // Resume with remaining time
+        createAndStartTimerTask(target, checker);
+    }
+
+
+    /** ------------------- СУФФИКСЫ ------------------- **/
+
+    public void setTemporarySuffix(Player player, String suffix) {
+        UUID playerId = player.getUniqueId();
+        if (!originalSuffixes.containsKey(playerId)) {
+            // Получаем текущий суффикс через PlaceholderAPI
+            String original = PlaceholderAPI.setPlaceholders(player, config.getSuffixPlaceholder());
+            originalSuffixes.put(playerId, original);
+        }
+
+        if (suffix != null && !suffix.isEmpty() && !suffix.startsWith(" ")) {
+            suffix = " " + suffix;
+        }
+
+        executeSuffixCommand(player.getName(), suffix);
+    }
+
+    public void restoreOriginalSuffix(Player player) {
+        UUID playerId = player.getUniqueId();
+        String original = originalSuffixes.remove(playerId);
+        if (original != null) {
+            executeSuffixCommand(player.getName(), original);
+        }
+    }
+    
+    private void executeSuffixCommand(String playerName, String suffix) {
+        String commandSuffix = "\"" + suffix + "\"";
+        String command = config.getSuffixSetCommand()
+                .replace("%player%", playerName)
+                .replace("%suffix%", commandSuffix);
+        
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+    }
+
+    /** ------------------- ПЛАТФОРМА ------------------- **/
     private Location roundLocationY(Location loc) {
         return new Location(loc.getWorld(), loc.getX(), Math.floor(loc.getY()), loc.getZ(), loc.getYaw(), loc.getPitch());
     }
 
     private Location getSafeLocationBelow(Player player) {
         Location loc = player.getLocation().clone();
-        World world = loc.getWorld();
-        if (world == null) return loc;
-
-        if (!config.isPlatformEnabled()) {
-            return loc;
-        }
+        if (!config.isPlatformEnabled()) return loc;
 
         int y = loc.getBlockY();
         while (y > 0) {
-            Location checkLoc = new Location(world, loc.getX(), y, loc.getZ());
-            if (!checkLoc.getBlock().getType().isAir()) {
-                return new Location(world, loc.getX(), y + 1.0, loc.getZ(), loc.getYaw(), loc.getPitch());
-            }
+            Location checkLoc = new Location(loc.getWorld(), loc.getX(), y, loc.getZ());
+            if (!checkLoc.getBlock().getType().isAir())
+                return new Location(loc.getWorld(), loc.getX(), y + 1.0, loc.getZ(), loc.getYaw(), loc.getPitch());
             y--;
         }
         return roundLocationY(loc);
@@ -209,43 +218,75 @@ public class CheckManager {
 
     private void buildPlatform(Player player, Location centerLoc) {
         if (!config.isPlatformEnabled()) return;
-
         UUID playerId = player.getUniqueId();
-        Map<Location, Material> savedBlocks = originalBlocks.computeIfAbsent(playerId, k -> new HashMap<>());
-
+        List<BlockState> savedStates = new ArrayList<>();
         Location base = centerLoc.clone().subtract(0, 1, 0);
 
+        // Расширенный радиус для сохранения блоков (включая соседние блоки типа табличек, цветов и т.д.)
+        int radius = 2;
+        int heightRange = 2;
+
+        // Сначала сохраняем все блоки
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                for (int dy = 0; dy <= heightRange; dy++) {
+                    Location blockLoc = base.clone().add(dx, dy, dz);
+                    Block block = blockLoc.getBlock();
+                    
+                    // BlockState сохраняет ВСЁ: тип, данные, инвентарь контейнеров, текст табличек
+                    savedStates.add(block.getState());
+                }
+            }
+        }
+        
+        originalBlockStates.put(playerId, savedStates);
+
+        // Теперь ставим платформу только в центральной области 3x3
+        // Перед заменой очищаем инвентарь контейнеров чтобы не было дропа
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 Location blockLoc = base.clone().add(dx, 0, dz);
                 Block block = blockLoc.getBlock();
-
-                savedBlocks.putIfAbsent(blockLoc, block.getType());
-
-                block.setType(config.getPlatformBlockType());
+                
+                // Если это контейнер — очищаем инвентарь перед заменой
+                BlockState state = block.getState();
+                if (state instanceof Container) {
+                    Inventory inv = ((Container) state).getInventory();
+                    inv.clear();
+                }
+                
+                // setType с false не вызывает физику, но всё равно может дропнуть
+                // Поэтому сначала ставим воздух, потом блок платформы
+                block.setType(Material.AIR, false);
+                block.setType(config.getPlatformBlockType(), false);
             }
         }
     }
 
     public void restorePlatform(Player player) {
         if (!config.isPlatformEnabled()) return;
-
         UUID playerId = player.getUniqueId();
-        Map<Location, Material> savedBlocks = originalBlocks.remove(playerId);
-
-        if (savedBlocks != null) {
-            for (Map.Entry<Location, Material> entry : savedBlocks.entrySet()) {
-                Location loc = entry.getKey();
-                Material originalMat = entry.getValue();
-
-                Block block = loc.getBlock();
-                if (block.getType() == config.getPlatformBlockType() || !block.getType().equals(originalMat)) {
-                    block.setType(originalMat);
-                }
+        List<BlockState> savedStates = originalBlockStates.remove(playerId);
+        if (savedStates != null) {
+            // Сортируем по высоте (сначала нижние, потом верхние)
+            savedStates.sort((a, b) -> Integer.compare(a.getY(), b.getY()));
+            
+            for (BlockState state : savedStates) {
+                // Сначала ставим тип блока
+                Block block = state.getBlock();
+                block.setType(state.getType(), false);
+                
+                // Потом восстанавливаем данные (инвентарь, текст табличек и т.д.)
+                // update(true, false) - force=true, applyPhysics=false
+                state.update(true, false);
             }
         }
     }
 
+
+
+
+    /** ------------------- ACTIONBAR ------------------- **/
     private void startCheckerActionBarTask(Player checker) {
         UUID checkerId = checker.getUniqueId();
         if (checkerActionBarTasks.containsKey(checkerId)) return;
@@ -274,20 +315,16 @@ public class CheckManager {
                                 .append(" | ");
                     }
                 }
-                if (sb.length() >= 3) {
-                    sb.setLength(sb.length() - 3);
-                }
-                String message = sb.toString();
-                checker.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(ChatColor.GREEN + message));
+                if (sb.length() >= 3) sb.setLength(sb.length() - 3);
+                checker.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent("§a" + sb.toString()));
             }
         };
         task.runTaskTimer(plugin, 0L, 20L);
         checkerActionBarTasks.put(checkerId, task);
     }
 
+    /** ------------------- ТАЙМЕР ------------------- **/
     private void createAndStartTimerTask(Player target, Player checker) {
-        final Player targetFinal = target;
-        final Player checkerFinal = checker;
         final String actionOnTimeoutFinal = config.getActionOnTimeout();
         final int duration = config.getCheckDurationSeconds();
 
@@ -296,66 +333,34 @@ public class CheckManager {
 
             @Override
             public void run() {
-                if (!checkingMap.containsKey(targetFinal.getUniqueId())) {
-                    targetFinal.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(""));
+                if (!checkingMap.containsKey(target.getUniqueId())) {
+                    target.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(""));
                     this.cancel();
-                    timerTasks.remove(targetFinal.getUniqueId());
-
-                    Map<UUID, Integer> map = checkerTimers.get(checkerFinal.getUniqueId());
-                    if (map != null) {
-                        map.remove(targetFinal.getUniqueId());
-                        if (map.isEmpty()) {
-                            checkerTimers.remove(checkerFinal.getUniqueId());
-                            BukkitRunnable task = checkerActionBarTasks.remove(checkerFinal.getUniqueId());
-                            if (task != null) task.cancel();
-                        }
-                    }
+                    timerTasks.remove(target.getUniqueId());
                     return;
                 }
+
                 if (timeLeft <= 0) {
-                    checkingMap.remove(targetFinal.getUniqueId());
+                    stopCheck(checker, target);
 
-                    targetFinal.setWalkSpeed(0.2f);
-                    targetFinal.removePotionEffect(PotionEffectType.BLINDNESS);
-                    targetFinal.sendTitle("", "", 0, 0, 0);
-                    targetFinal.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(""));
-
-                    BukkitRunnable tTask = titleTasks.remove(targetFinal.getUniqueId());
-                    if (tTask != null) tTask.cancel();
-
-                    restorePlatform(targetFinal);
-
-                    pullingDownPlayers.remove(targetFinal.getUniqueId());
-
-                    Map<UUID, Integer> map = checkerTimers.get(checkerFinal.getUniqueId());
-                    if (map != null) {
-                        map.remove(targetFinal.getUniqueId());
-                        if (map.isEmpty()) {
-                            checkerTimers.remove(checkerFinal.getUniqueId());
-                            BukkitRunnable task = checkerActionBarTasks.remove(checkerFinal.getUniqueId());
-                            if (task != null) task.cancel();
-                        }
-                    }
-
-                    CommandSender executor = Bukkit.getPlayer(checkerFinal.getUniqueId());
+                    CommandSender executor = Bukkit.getPlayer(checker.getUniqueId());
                     if (executor == null) executor = Bukkit.getConsoleSender();
 
-                    performAction(targetFinal, actionOnTimeoutFinal, executor);
+                    performAction(target, actionOnTimeoutFinal, executor);
 
                     this.cancel();
-                    timerTasks.remove(targetFinal.getUniqueId());
+                    timerTasks.remove(target.getUniqueId());
                     return;
                 }
+
                 int minutes = timeLeft / 60;
                 int seconds = timeLeft % 60;
                 String timeStr = String.format("%02d:%02d", minutes, seconds);
-                targetFinal.spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                        new TextComponent(ChatColor.RED + "Время на проверку: " + ChatColor.YELLOW + timeStr));
+                String actionbarMsg = config.getTimerActionbar().replace("%time%", timeStr);
+                target.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(actionbarMsg));
 
-                Map<UUID, Integer> map = checkerTimers.get(checkerFinal.getUniqueId());
-                if (map != null) {
-                    map.put(targetFinal.getUniqueId(), timeLeft);
-                }
+                Map<UUID, Integer> map = checkerTimers.get(checker.getUniqueId());
+                if (map != null) map.put(target.getUniqueId(), timeLeft);
 
                 timeLeft--;
             }
@@ -364,29 +369,18 @@ public class CheckManager {
         timerTasks.put(target.getUniqueId(), timerTask);
     }
 
-    /**
-     * Выполнение команды от имени executor, с подстановкой имени игрока.
-     * Если команда — бан, проверяем, не забанен ли игрок вручную или в бан-листе сервера,
-     * чтобы не выполнять и не логировать повторно.
-     * Если игрок не забанен, то помечаем как забаненного и логируем.
-     */
+    /** ------------------- ДЕЙСТВИЯ ------------------- **/
     public void performAction(Player target, String commandLine, CommandSender executor) {
         if (commandLine == null || commandLine.isEmpty()) return;
 
         String cmd = commandLine.replace("%user%", target.getName());
-        if (cmd.startsWith("/")) {
-            cmd = cmd.substring(1);
-        }
+        if (cmd.startsWith("/")) cmd = cmd.substring(1);
 
         final String finalCmd = cmd;
         final boolean isBanCommand = finalCmd.toLowerCase().startsWith("ban");
 
         if (isBanCommand) {
-            if (isPlayerBannedManually(target.getUniqueId())) {
-                // Игрок уже забанен — не выполняем команду и не логируем
-                return;
-            }
-            // Помечаем игрока как забаненного вручную, чтобы избежать повторного бана
+            if (isPlayerBannedManually(target.getUniqueId())) return;
             markPlayerAsBannedManually(target.getUniqueId());
             plugin.getLogger().info("Выполнение команды: " + finalCmd + " от " + executor.getName());
         }
@@ -394,9 +388,9 @@ public class CheckManager {
         Bukkit.getScheduler().runTask(plugin, () -> Bukkit.dispatchCommand(executor, finalCmd));
     }
 
+    /** ------------------- ПАДЕНИЕ ------------------- **/
     public void pullPlayerDown(Player player, double targetY) {
         UUID playerId = player.getUniqueId();
-
         if (pullingDownPlayers.contains(playerId)) return;
 
         pullingDownPlayers.add(playerId);
@@ -418,9 +412,7 @@ public class CheckManager {
                 }
 
                 Location below = loc.clone().subtract(0, 0.2, 0);
-                Block blockBelow = below.getBlock();
-
-                if (isPassable(blockBelow.getType())) {
+                if (isPassable(below.getBlock().getType())) {
                     loc.setY(loc.getY() - 0.2);
                     player.teleport(loc);
                 } else {
@@ -433,41 +425,47 @@ public class CheckManager {
     }
 
     private boolean isPassable(Material material) {
-        if (material.isAir()) return true;
+        return material == Material.AIR
+                || material == Material.WATER
+                || material == Material.LAVA
+                || material == Material.CAVE_AIR
+                || material == Material.VOID_AIR
+                || material == Material.FIRE;
+    }
 
-        switch (material) {
-            case WATER:
-            case LAVA:
-            case CAVE_AIR:
-            case VOID_AIR:
-            case FIRE:
-                return true;
-            default:
-                return false;
+    /** ------------------- ГЕТТЕРЫ ------------------- **/
+    public Map<UUID, UUID> getCheckingMap() { return checkingMap; }
+    public Map<UUID, BukkitRunnable> getTitleTasks() { return titleTasks; }
+    public Map<UUID, BukkitRunnable> getTimerTasks() { return timerTasks; }
+    public Map<UUID, BukkitRunnable> getCheckerActionBarTasks() { return checkerActionBarTasks; }
+    public Map<UUID, Map<UUID, Integer>> getCheckerTimers() { return checkerTimers; }
+    public Set<UUID> getPullingDownPlayers() { return pullingDownPlayers; }
+
+    /** ------------------- Ручное бан-лист ------------------- **/
+    public boolean isPlayerBannedManually(UUID playerId) {
+        if (manuallyBannedPlayers.contains(playerId)) return true;
+        Player player = Bukkit.getPlayer(playerId);
+        if (player != null) {
+            return Bukkit.getBanList(org.bukkit.BanList.Type.NAME).isBanned(player.getName());
         }
+        return false;
     }
 
-    public Map<UUID, UUID> getCheckingMap() {
-        return checkingMap;
+    public void markPlayerAsBannedManually(UUID playerId) {
+        manuallyBannedPlayers.add(playerId);
     }
 
-    public Map<UUID, BukkitRunnable> getTitleTasks() {
-        return titleTasks;
+    public void unmarkPlayerAsBanned(UUID playerId) {
+        manuallyBannedPlayers.remove(playerId);
     }
 
-    public Map<UUID, BukkitRunnable> getTimerTasks() {
-        return timerTasks;
+    /** ------------------- Сообщения ------------------- **/
+    public void toggleMessageForPlayer(UUID playerId) {
+        if (opMessageToggleOff.contains(playerId)) opMessageToggleOff.remove(playerId);
+        else opMessageToggleOff.add(playerId);
     }
 
-    public Map<UUID, BukkitRunnable> getCheckerActionBarTasks() {
-        return checkerActionBarTasks;
-    }
-
-    public Map<UUID, Map<UUID, Integer>> getCheckerTimers() {
-        return checkerTimers;
-    }
-
-    public Set<UUID> getPullingDownPlayers() {
-        return pullingDownPlayers;
+    public boolean isMessageToggledOff(UUID playerId) {
+        return opMessageToggleOff.contains(playerId);
     }
 }

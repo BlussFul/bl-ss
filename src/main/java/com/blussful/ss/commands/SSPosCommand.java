@@ -2,7 +2,6 @@ package com.blussful.ss.commands;
 
 import com.blussful.ss.managers.ConfigManager;
 import com.blussful.ss.blSS;
-import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -22,7 +21,7 @@ public class SSPosCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.RED + "[SSPlugin] Только игроки могут использовать эту команду");
+            sender.sendMessage(config.getOnlyPlayersMessage());
             return true;
         }
         Player player = (Player) sender;
@@ -36,14 +35,13 @@ public class SSPosCommand implements CommandExecutor {
         World world = loc.getWorld();
 
         if (world == null) {
-            player.sendMessage(ChatColor.RED + "Ошибка: мир не найден.");
+            player.sendMessage(config.getWorldNotFoundMessage());
             return true;
         }
 
-        // Проверка, что под игроком НЕ воздух
         Location blockBelow = loc.clone().subtract(0, 1, 0);
         if (blockBelow.getBlock().getType() == Material.AIR) {
-            player.sendMessage(ChatColor.RED + "Нельзя ставить позицию проверки в воздухе! Поставьтесь на землю.");
+            player.sendMessage(config.getPosInAirMessage());
             return true;
         }
 
@@ -57,7 +55,7 @@ public class SSPosCommand implements CommandExecutor {
         plugin.saveConfig();
         config.reloadConfigValues();
 
-        player.sendMessage(ChatColor.GREEN + "Позиция для проверки успешно установлена!");
+        player.sendMessage(config.getPosSetMessage());
 
         return true;
     }

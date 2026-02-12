@@ -5,17 +5,19 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="d2b374f6-e90f-450c-8dda-4e9a8c9fa77b" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/SSPlugin.iml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/SSPlugin.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/commands/SSCommand.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/commands/SSMsgToggleCommand.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/commands/SSPosCommand.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/commands/SSReloadCommand.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/commands/SSStopCommand.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/listeners/PlayerCheckListener.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/managers/CheckManager.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ssplugin/managers/ConfigManager.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/blSS.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/blSS.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSCommand.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSCommand.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSMsgToggleCommand.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSMsgToggleCommand.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSPosCommand.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSPosCommand.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSReloadCommand.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSReloadCommand.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSStopCommand.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/commands/SSStopCommand.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/listeners/BanCommandListener.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/listeners/BanCommandListener.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/listeners/PlayerCheckListener.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/listeners/PlayerCheckListener.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/managers/CheckManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/managers/CheckManager.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/blussful/ss/managers/ConfigManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/blussful/ss/managers/ConfigManager.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/config.yml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/config.yml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/resources/plugin.yml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/plugin.yml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -42,8 +44,14 @@
   <component name="MavenImportPreferences">
     <option name="generalSettings">
       <MavenGeneralSettings>
+        <option name="localRepository" value="C:\Users\Root\.m2\repository" />
         <option name="useMavenConfig" value="true" />
       </MavenGeneralSettings>
+    </option>
+    <option name="importingSettings">
+      <MavenImportingSettings>
+        <option name="jdkForImporter" value="temurin-1.8" />
+      </MavenImportingSettings>
     </option>
   </component>
   <component name="ProjectId" id="34HhQjou34QUWiTwwDp03pxbQVI" />
@@ -57,9 +65,10 @@
     &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
     &quot;git-widget-placeholder&quot;: &quot;main&quot;,
     &quot;last_opened_file_path&quot;: &quot;L:/project/dependencies/JAVA&quot;,
-    &quot;project.structure.last.edited&quot;: &quot;Project&quot;,
-    &quot;project.structure.proportion&quot;: &quot;0.0&quot;,
-    &quot;project.structure.side.proportion&quot;: &quot;0.0&quot;
+    &quot;project.structure.last.edited&quot;: &quot;Modules&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.0&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;MavenSettings&quot;
   }
 }</component>
   <component name="RunManager">

@@ -2,7 +2,6 @@ package com.blussful.ss.commands;
 
 import com.blussful.ss.managers.CheckManager;
 import com.blussful.ss.managers.ConfigManager;
-import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
@@ -25,7 +24,7 @@ public class SSCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.RED + "[SSPlugin] " + ChatColor.WHITE + "Только игроки могут использовать эту команду");
+            sender.sendMessage(config.getOnlyPlayersMessage());
             return true;
         }
         Player checker = (Player) sender;
@@ -36,19 +35,7 @@ public class SSCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 0) {
-            checker.sendMessage("");
-            checker.sendMessage(ChatColor.DARK_GREEN + "               ʙʟ-ss             ");
-            checker.sendMessage("");
-            checker.sendMessage(ChatColor.GRAY + "  /ss " + ChatColor.DARK_GRAY + "<ᴘʟᴀʏᴇʀ> " + ChatColor.DARK_GRAY + "[-ᴀ]" + ChatColor.WHITE + " - вызвать/снять игрока с проверки");
-            checker.sendMessage(ChatColor.GRAY + "  /ssstop " + ChatColor.DARK_GRAY + "<ᴘʟᴀʏᴇʀ>" + ChatColor.WHITE + " - остановить таймер проверки игрока");
-            checker.sendMessage(ChatColor.GRAY + "  /sspos" + ChatColor.WHITE + " - установить кординаты для телепортации");
-            checker.sendMessage(ChatColor.GRAY + "  /ssmsg" + ChatColor.WHITE + " - включитьь/выключить сообщения о проверках");
-            checker.sendMessage(ChatColor.GRAY + "  /ssreload" + ChatColor.WHITE + " - перезагрузить конфигурацию плагина");
-            checker.sendMessage("");
-            checker.sendMessage(ChatColor.GRAY + "  Пример:" + ChatColor.WHITE + " /ss blussful -a");
-            checker.sendMessage("");
-            checker.sendMessage(ChatColor.GRAY + "  ᴘʟᴜɢɪɴ ᴄʀᴇᴀᴛᴇᴅ ʙʏ" + ChatColor.RED + " ʙʟᴜssꜰᴜʟ");
-            checker.sendMessage("");
+            displayHelp(checker);
             return true;
         }
 
@@ -59,7 +46,7 @@ public class SSCommand implements CommandExecutor, TabCompleter {
         }
 
         if (checker.getUniqueId().equals(target.getUniqueId())) {
-            checker.sendMessage(ChatColor.RED + "Вы не можете поставить проверку на самого себя.");
+            checker.sendMessage(config.getCannotCheckSelfMessage());
             return true;
         }
 
@@ -69,22 +56,25 @@ public class SSCommand implements CommandExecutor, TabCompleter {
         }
 
         boolean teleport = args.length > 1 && args[1].equalsIgnoreCase("-a");
-
         UUID targetId = target.getUniqueId();
 
         if (checkManager.isPlayerChecked(targetId)) {
             checkManager.stopCheck(checker, target);
-
-            checker.sendMessage(config.getToggleOffMessageChecker().replace("%target%", target.getName()));
-            target.sendMessage(config.getToggleOffMessageTarget().replace("%checker%", checker.getName()));
+            checker.sendMessage(config.getCheckStopChecker().replace("%target%", target.getName()));
+            target.sendMessage(config.getCheckStopTarget().replace("%checker%", checker.getName()));
         } else {
             checkManager.startCheck(checker, target, teleport);
-
-            checker.sendMessage(config.getToggleOnMessageChecker().replace("%target%", target.getName()));
-            target.sendMessage(config.getToggleOnMessageTarget().replace("%checker%", checker.getName()));
+            checker.sendMessage(config.getCheckStartChecker().replace("%target%", target.getName()));
+            target.sendMessage(config.getCheckStartTarget().replace("%checker%", checker.getName()));
         }
 
         return true;
+    }
+
+    private void displayHelp(Player checker) {
+        for (String line : config.getHelpMessages()) {
+            checker.sendMessage(line);
+        }
     }
 
     @Override
@@ -92,7 +82,6 @@ public class SSCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             String prefix = args[0].toLowerCase();
             List<String> matches = new ArrayList<>();
-
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getName().toLowerCase().startsWith(prefix)) {
                     matches.add(p.getName());
@@ -100,11 +89,11 @@ public class SSCommand implements CommandExecutor, TabCompleter {
             }
             return matches;
         }
+
         if (args.length == 2) {
-            if ("-a".startsWith(args[1].toLowerCase())) {
-                return Collections.singletonList("-a");
-            }
+            if ("-a".startsWith(args[1].toLowerCase())) return Collections.singletonList("-a");
         }
+
         return Collections.emptyList();
     }
 }
